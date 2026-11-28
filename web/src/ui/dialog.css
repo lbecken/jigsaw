@@ -1,0 +1,93 @@
+/* Confirmation dialog */
+
+.dialog-root {
+  --dialog-fill: rgba(120, 120, 128, 0.14);
+  --dialog-fill-pressed: rgba(120, 120, 128, 0.24);
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-top) + 24px) calc(var(--safe-right) + 24px) calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 24px);
+}
+@media (prefers-color-scheme: dark) {
+  .dialog-root {
+    --dialog-fill: rgba(140, 140, 150, 0.2);
+    --dialog-fill-pressed: rgba(140, 140, 150, 0.3);
+  }
+}
+
+.dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(18, 18, 20, 0.32);
+  animation: dialog-fade 220ms var(--ease-out) both;
+}
+@media (prefers-color-scheme: dark) {
+  .dialog-backdrop { background: rgba(0, 0, 0, 0.5); }
+}
+
+.dialog-panel {
+  position: relative;
+  width: min(340px, 100%);
+  padding: 28px 24px 20px;
+  border-radius: 26px;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px var(--material-border), 0 8px 24px rgba(0, 0, 0, 0.12), 0 28px 72px rgba(0, 0, 0, 0.22);
+  text-align: center;
+  animation: dialog-in 280ms var(--ease-out) both;
+}
+
+.dialog-root.is-closing { pointer-events: none; }
+.dialog-root.is-closing .dialog-backdrop { animation: dialog-fade-out 180ms ease-in both; }
+.dialog-root.is-closing .dialog-panel { animation: dialog-out 160ms ease-in both; }
+
+@keyframes dialog-fade { from { opacity: 0; } }
+@keyframes dialog-fade-out { to { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: scale(1.06); } }
+@keyframes dialog-out { to { opacity: 0; transform: scale(0.97); } }
+
+.dialog-image {
+  width: 132px;
+  aspect-ratio: 4 / 3;
+  margin: 0 auto 20px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 0.5px var(--hairline), 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+.dialog-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.dialog-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.dialog-message {
+  margin: 8px 4px 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text-2);
+  text-wrap: balance;
+}
+
+.dialog-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.dialog-button {
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  font-size: 16px;
+}
+.dialog-cancel { background: var(--dialog-fill); color: var(--text); }
+.dialog-cancel:active { background: var(--dialog-fill-pressed); }
+.dialog-destructive { background: var(--danger); color: #fff; }
+.dialog-destructive:active { filter: brightness(0.92); }

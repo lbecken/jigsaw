@@ -1,0 +1,70 @@
+/* Popover menu */
+
+.menu-layer {
+  --menu-fill: rgba(120, 120, 128, 0.14);
+  --menu-bg: rgba(252, 251, 249, 0.86);
+  --menu-danger: var(--danger);
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+}
+@media (prefers-color-scheme: dark) {
+  .menu-layer {
+    --menu-fill: rgba(140, 140, 150, 0.2);
+    --menu-bg: rgba(44, 45, 50, 0.86);
+    --menu-danger: #f0675e;
+  }
+}
+
+.menu-catcher { position: absolute; inset: 0; }
+
+.menu {
+  position: absolute;
+  min-width: 264px;
+  max-width: min(340px, calc(100vw - 24px));
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--menu-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: 0 0 0 0.5px var(--material-border), 0 4px 12px rgba(0, 0, 0, 0.08), 0 18px 48px rgba(0, 0, 0, 0.16);
+  animation: menu-in 200ms var(--ease-out) both;
+}
+.menu-layer.is-closing { pointer-events: none; }
+.menu-layer.is-closing .menu { animation: menu-out 140ms ease-in both; }
+
+@keyframes menu-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+@keyframes menu-out { to { opacity: 0; transform: scale(0.96); } }
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.menu-item:active,
+.menu-item:focus-visible { background: var(--menu-fill); outline: none; }
+@media (hover: hover) { .menu-item:hover { background: var(--menu-fill); } }
+.menu-item:disabled { color: var(--text-3); cursor: default; background: transparent; }
+.menu-item.is-destructive { color: var(--menu-danger); }
+
+.menu-label { flex: 1; min-width: 0; white-space: nowrap; }
+.menu-icon { width: 21px; height: 21px; opacity: 0.9; }
+
+.menu-separator {
+  height: 1px;
+  margin: 5px 12px;
+  background: var(--hairline);
+}
