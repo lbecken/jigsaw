@@ -34,9 +34,9 @@ same algorithms lives in [`native/`](native/README.md) for a later native app.
 
 1. On GitHub, open **lbecken/jigsaw → Settings → Pages → Build and deployment** and set
    **Source** to **GitHub Actions**.
-2. Merge the development branch into `main`. The *Deploy to GitHub Pages* workflow
-   builds, tests and publishes the app on every push to `main`. You can also run it by
-   hand from the **Actions** tab.
+2. The *Deploy to GitHub Pages* workflow builds, tests and publishes the app on every
+   push to `claude/main` (the default branch) or `main`. You can also run it by hand from
+   the **Actions** tab (**Run workflow**).
 3. The app is then served at **https://lbecken.github.io/jigsaw/**.
 
 ### Install on the iPad
