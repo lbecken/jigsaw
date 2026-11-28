@@ -49,7 +49,7 @@ class App implements AppNavigator {
 
   newPuzzle(options?: { fromPuzzleID?: string }): void {
     this.closeOverlay();
-    const sheet: Screen = new NewPuzzleScreen(this, options?.fromPuzzleID, () => this.closeOverlay());
+    const sheet: Screen = new NewPuzzleScreen(this, options?.fromPuzzleID, () => { if (this.overlay === sheet) this.closeOverlay(); });
     this.overlay = sheet;
     this.root.append(sheet.element);
     sheet.didAppear?.();

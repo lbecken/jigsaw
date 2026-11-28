@@ -174,7 +174,8 @@ export class NewPuzzleScreen implements Screen {
     if (this.busy || this.leaving) return;
     this.leaving = true;
     this.element.classList.add('is-leaving');
-    window.setTimeout(() => this.onClose(), prefersReducedMotion() ? 0 : 240);
+    // Skip if the app already closed this sheet: onClose closes whichever overlay is current.
+    window.setTimeout(() => { if (!this.destroyed) this.onClose(); }, prefersReducedMotion() ? 0 : 240);
   }
 
   private readonly onKey = (e: KeyboardEvent) => {
