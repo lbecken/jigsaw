@@ -150,7 +150,9 @@ export class TrayView {
 
   setHidden(piece: PieceID, hidden: boolean) {
     const item = this.byPiece.get(piece);
-    if (item) { item.hidden = hidden; item.node.visible = !hidden; }
+    if (!item) return;
+    item.hidden = hidden;
+    this.applyPositions(); // position before it becomes visible (no one-frame blink)
   }
 
   /** Opens (or closes with null) a gap at a display index to preview where a piece will land. */

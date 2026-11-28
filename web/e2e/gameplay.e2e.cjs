@@ -92,6 +92,33 @@ function check(name, ok, detail) {
   await drag(await boardPoint(D, { x: gD.x, y: gD.y }), { x: 600, y: 750 });
   check('loose piece returns to the tray', await page.evaluate((D) => window.__game.engine.state.tray.includes(D), D), null);
 
+  // --- A returned piece lands exactly in the previewed gap ---------------------------------
+  const F = grid.columns * 3 + 5;
+  await drag(await trayPoint(F), { x: 800, y: 260 });
+  const gF = (await state()).groups.find((g) => g.pieces.includes(F));
+  const fFrom = await boardPoint(F, { x: gF.x, y: gF.y });
+  await touch('touchStart', [fFrom]);
+  let previewed = null;
+  for (let i = 1; i <= 24; i++) {
+    const x = fFrom.x + (430 + i * 9 - fFrom.x) * Math.min(1, i / 12), y = fFrom.y + (752 - fFrom.y) * Math.min(1, i / 12);
+    await touch('touchMove', [{ x, y }]);
+    await page.waitForTimeout(16);
+    previewed = await page.evaluate(() => window.__game.mode.drag?.gapIndex ?? null);
+  }
+  await touch('touchEnd', []);
+  await page.waitForTimeout(450);
+  const landed = await page.evaluate((F) => window.__game.tray.pieces.indexOf(F), F);
+  check('returned piece lands in the previewed slot', previewed !== null && landed === previewed, { previewed, landed });
+
+  // --- The frame loop stops when idle (battery) --------------------------------------------
+  await page.waitForTimeout(1200);
+  const idleFrames = await page.evaluate(() => new Promise((resolve) => {
+    let count = 0; const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => { count++; return raf(cb); };
+    setTimeout(() => { window.requestAnimationFrame = raf; resolve(count); }, 600);
+  }));
+  check('no frames are rendered while idle', idleFrames === 0, { idleFrames });
+
   // --- Pinch right after grabbing cancels the drag and zooms -------------------------------
   const E = grid.columns * 5 + 8;
   await drag(await trayPoint(E), { x: 700, y: 330 });

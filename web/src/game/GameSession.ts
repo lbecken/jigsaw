@@ -38,18 +38,20 @@ export class GameSession {
     this.schedule(1500);
   }
 
+  private deadline = Infinity;
+
   private schedule(delay: number) {
     this.dirty = true;
-    if (this.timer !== null) {
-      // Keep the earliest deadline.
-      return;
-    }
-    this.timer = window.setTimeout(() => { this.timer = null; void this.flush(); }, delay);
+    const due = Date.now() + delay;
+    if (this.timer !== null && due >= this.deadline) return; // an earlier save is already due
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.deadline = due;
+    this.timer = window.setTimeout(() => { this.timer = null; this.deadline = Infinity; void this.flush(); }, delay);
   }
 
   /** Writes now if anything changed. Safe to call repeatedly. */
   flush(): Promise<void> {
-    if (this.timer !== null) { clearTimeout(this.timer); this.timer = null; }
+    if (this.timer !== null) { clearTimeout(this.timer); this.timer = null; this.deadline = Infinity; }
     if (!this.dirty) return this.writing;
     this.dirty = false;
     const engine = this.engine;

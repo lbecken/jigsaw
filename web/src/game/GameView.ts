@@ -14,7 +14,7 @@
 //   between tray size and board size while staying anchored under the finger.
 // - Nothing is committed to the engine until release; cancelled gestures simply animate back.
 
-import { Application, Container } from 'pixi.js';
+import { Application, Container, Ticker } from 'pixi.js';
 import { DragSource, PuzzleEngine } from '../engine/engine';
 import { Point, ViewTransform, dist, lerp, len, mul, sub } from '../engine/geometry';
 import { PieceID } from '../engine/puzzleGeometry';
@@ -53,6 +53,8 @@ interface ActiveDrag {
   /** Edge auto-scroll only arms once the finger has been well inside the board, so lifting a
    *  piece out of the tray (or grabbing one near an edge) never scrolls the board by itself. */
   autoScrollArmed: boolean;
+  /** Tray display index currently previewed with an open gap (null when none). */
+  gapIndex: number | null;
 }
 
 type Mode =
@@ -128,8 +130,15 @@ export class GameView {
       powerPreference: 'high-performance',
       gcActive: false,
       hello: false,
+      eventMode: 'none',
+      eventFeatures: { move: false, globalMove: false, click: false, wheel: false },
     } as any);
     this.app.ticker?.stop();
+    // Pixi's shared system ticker runs its own rAF loop (scheduler/event ticks); we render on
+    // demand, so stop it to let the device idle between interactions.
+    Ticker.system.autoStart = false;
+    Ticker.system.stop();
+    this.app.stage.eventMode = 'none';
     const canvas = this.app.canvas;
     canvas.classList.add('game-canvas');
     this.container.prepend(canvas);
@@ -221,6 +230,8 @@ export class GameView {
     this.layout();
     if (this.completedShown) this.board.setCamera(this.board.cameraFitting(this.board.puzzleRect, 28));
     else this.restoreCamera(saved);
+    // Resizing clears the drawing buffer; repaint in this same frame to avoid a blank flash.
+    this.app.render();
     this.requestFrame();
   }
 
@@ -328,6 +339,7 @@ export class GameView {
     if (this.pointers.size === 1) {
       // A new gesture: settle anything still animating so state and visuals agree.
       this.tweens.finishAll();
+      if (!this.pointers.has(e.pointerId)) return; // a finished animation reset the gesture
       this.panVelocity = { x: 0, y: 0 };
       this.beginSingle(e.pointerId, p, e.timeStamp);
       return;
@@ -461,6 +473,7 @@ export class GameView {
         }
         break;
       case 'pinch': {
+        if (!m.ids.includes(e.pointerId)) break; // a stray extra finger lifted
         // Continue as a one-finger pan with the remaining finger.
         const remaining = [...this.pointers.entries()].find(([id]) => m.ids.includes(id));
         if (remaining) {
@@ -591,7 +604,7 @@ export class GameView {
       pointerId, source: { kind: 'tray', piece }, pieces: [piece], node,
       grab: mul(sub(start, origin), 1 / s), scale: s, lift: 0,
       finger, start, catchUp: sub(finger, start), moved: dist(finger, start), overTray: true,
-      trayIndex: this.tray.pieces.indexOf(piece), originalOffset: null, autoScrollArmed: false,
+      trayIndex: this.tray.pieces.indexOf(piece), originalOffset: null, autoScrollArmed: false, gapIndex: null,
     };
     this.styleDragNode(drag);
     this.mode = { kind: 'drag', drag };
@@ -606,7 +619,7 @@ export class GameView {
       pointerId, source: { kind: 'group', group: groupID }, pieces: group.pieces, node,
       grab: sub(this.board.toWorld(finger), group.offset), scale: this.board.scale, lift: 0,
       finger, start: finger, catchUp: { x: 0, y: 0 }, moved: 0, overTray: false,
-      trayIndex: -1, originalOffset: group.offset, autoScrollArmed: false,
+      trayIndex: -1, originalOffset: group.offset, autoScrollArmed: false, gapIndex: null,
     };
     this.styleDragNode(drag);
     this.mode = { kind: 'drag', drag };
@@ -640,9 +653,14 @@ export class GameView {
     if (len(drag.catchUp) > 0.2) { drag.catchUp = mul(drag.catchUp, Math.exp(-dt / 45)); active = true; } else drag.catchUp = { x: 0, y: 0 };
 
     // Preview where a single loose piece would land in the tray.
-    if (overTray && single && drag.source.kind === 'group') {
-      this.tray.setGap({ index: this.tray.insertionIndex(drag.finger.x), width: this.tray.slotWidthFor(drag.pieces[0]) });
+    // (Not for pieces hidden by the edges-only filter: they return to the tray unseen.)
+    const showsInTray = !this.edgesOnlyFilter || this.engine.geometry.pieces[drag.pieces[0]].isBorder;
+    if (overTray && single && drag.source.kind === 'group' && showsInTray) {
+      const index = this.tray.insertionIndex(drag.finger.x);
+      drag.gapIndex = index;
+      this.tray.setGap({ index, width: this.tray.slotWidthFor(drag.pieces[0]) });
     } else {
+      drag.gapIndex = null;
       this.tray.setGap(null);
     }
 
@@ -678,8 +696,9 @@ export class GameView {
     this.tray.setGap(null);
   }
 
-  /** Animates the dragged node to a screen transform. */
-  private animateNode(drag: ActiveDrag, toOrigin: Point, toScale: number, duration: number, done: () => void) {
+  /** Animates the dragged node to a screen transform, re-evaluated every frame so the target
+   *  stays correct if the camera zooms, pans or rotates during the animation. */
+  private animateNode(drag: ActiveDrag, target: () => { origin: Point; scale: number }, duration: number, done: () => void) {
     const node = drag.node;
     const fromPos = { x: node.position.x, y: node.position.y };
     const fromScale = node.scale.x;
@@ -687,6 +706,7 @@ export class GameView {
     const t = this.tuning;
     const rest = this.engine.geometry.pieceScale * 0.018;
     this.tweens.add(prefersReducedMotion() ? 0 : duration, easeOutCubic, (k) => {
+      const { origin: toOrigin, scale: toScale } = target();
       const s = fromScale + (toScale - fromScale) * k;
       node.scale.set(s);
       node.position.set(fromPos.x + (toOrigin.x - fromPos.x) * k, fromPos.y + (toOrigin.y - fromPos.y) * k);
@@ -701,13 +721,14 @@ export class GameView {
     this.finishDragMode(drag);
     const source = drag.source;
     if (source.kind === 'tray') {
-      const origin = this.tray.pieceScreenOrigin(source.piece);
       const finish = () => { drag.node.release(); this.tray.setHidden(source.piece, false); this.requestFrame(); };
-      if (origin) this.animateNode(drag, origin, this.tray.scale, 220, finish); else finish();
+      const start = this.tray.pieceScreenOrigin(source.piece);
+      if (!start) { finish(); return; }
+      let last = start;
+      this.animateNode(drag, () => ({ origin: (last = this.tray.pieceScreenOrigin(source.piece) ?? last), scale: this.tray.scale }), 220, finish);
     } else {
       const offset = drag.originalOffset!;
-      const origin = this.board.toScreen(offset);
-      this.animateNode(drag, origin, this.board.scale, 220, () => {
+      this.animateNode(drag, () => ({ origin: this.board.toScreen(offset), scale: this.board.scale }), 220, () => {
         this.dragLayer.removeChild(drag.node);
         this.board.reattach(drag.node, source.group);
         this.requestFrame();
@@ -716,6 +737,8 @@ export class GameView {
   }
 
   private dropDrag(drag: ActiveDrag) {
+    // Use exactly the slot the user saw previewed (read before the gap closes).
+    const previewIndex = drag.gapIndex ?? this.tray.insertionIndex(drag.finger.x);
     this.finishDragMode(drag);
     const t = this.tuning;
     const source = drag.source;
@@ -725,7 +748,7 @@ export class GameView {
       if (source.kind === 'tray') { this.cancelDrag(drag); return; }
       // Return a single loose piece to the tray where it was dropped.
       const piece = drag.pieces[0];
-      const displayIndex = this.tray.insertionIndex(drag.finger.x);
+      const displayIndex = previewIndex;
       const ok = this.engine.returnToTray(source.group, this.displayIndexToTrayIndex(displayIndex));
       if (!ok) { this.cancelDrag(drag); return; }
       this.session.stateChanged();
@@ -733,7 +756,8 @@ export class GameView {
       this.refreshTray(true, visible ? new Set([piece]) : undefined);
       const origin = visible ? this.tray.pieceScreenOrigin(piece, true) : null;
       const finish = () => { drag.node.release(); if (visible) this.tray.setHidden(piece, false); this.requestFrame(); };
-      if (origin) this.animateNode(drag, origin, this.tray.scale, 200, finish);
+      let last = origin;
+      if (origin) this.animateNode(drag, () => ({ origin: (last = this.tray.pieceScreenOrigin(piece, true) ?? last!), scale: this.tray.scale }), 200, finish);
       else this.tweens.add(160, easeOutCubic, (k) => { drag.node.alpha = 1 - k; }, finish);
       return;
     }
@@ -757,10 +781,9 @@ export class GameView {
     this.session.stateChanged();
     if (source.kind === 'tray') this.refreshTray(true);
 
-    const target = this.board.toScreen(result.finalOffset);
     const snapped = result.kind !== 'placed';
     const duration = snapped ? t.snapAnimationDuration * 1000 : 110;
-    this.animateNode(drag, target, s, duration, () => {
+    this.animateNode(drag, () => ({ origin: this.board.toScreen(result.finalOffset), scale: this.board.scale }), duration, () => {
       this.dragLayer.removeChild(drag.node);
       const glides = this.board.applyDrop(result, drag.node);
       if (snapped) {
@@ -778,7 +801,7 @@ export class GameView {
         this.tweens.add(prefersReducedMotion() ? 0 : 140, easeOutCubic, (k) => this.board.setPieceDelta(g.pieces, mul(g.delta, 1 - k)));
       }
       if (result.kind === 'locked') this.emitProgress();
-      if (result.completedPuzzle) this.celebrate();
+      if (result.completedPuzzle) queueMicrotask(() => this.celebrate());
       this.requestFrame();
     });
   }

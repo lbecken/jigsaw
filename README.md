@@ -358,7 +358,8 @@ values back into `DEFAULT_TUNING`.
   - piece and group connections and a group locking into place;
   - non-neighbours never connecting;
   - a swipe scrolling the tray without lifting a piece;
-  - returning a piece to the tray;
+  - returning a piece to the tray, landing exactly in the previewed slot;
+  - the frame loop going fully idle when nothing moves;
   - a pinch cancelling a fresh drag;
   - exact restore after reload;
   - completion.
