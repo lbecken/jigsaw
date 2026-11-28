@@ -50,6 +50,9 @@ interface ActiveDrag {
   trayIndex: number;
   /** Board groups: committed offset before the drag. */
   originalOffset: Point | null;
+  /** Edge auto-scroll only arms once the finger has been well inside the board, so lifting a
+   *  piece out of the tray (or grabbing one near an edge) never scrolls the board by itself. */
+  autoScrollArmed: boolean;
 }
 
 type Mode =
@@ -588,7 +591,7 @@ export class GameView {
       pointerId, source: { kind: 'tray', piece }, pieces: [piece], node,
       grab: mul(sub(start, origin), 1 / s), scale: s, lift: 0,
       finger, start, catchUp: sub(finger, start), moved: dist(finger, start), overTray: true,
-      trayIndex: this.tray.pieces.indexOf(piece), originalOffset: null,
+      trayIndex: this.tray.pieces.indexOf(piece), originalOffset: null, autoScrollArmed: false,
     };
     this.styleDragNode(drag);
     this.mode = { kind: 'drag', drag };
@@ -603,7 +606,7 @@ export class GameView {
       pointerId, source: { kind: 'group', group: groupID }, pieces: group.pieces, node,
       grab: sub(this.board.toWorld(finger), group.offset), scale: this.board.scale, lift: 0,
       finger, start: finger, catchUp: { x: 0, y: 0 }, moved: 0, overTray: false,
-      trayIndex: -1, originalOffset: group.offset,
+      trayIndex: -1, originalOffset: group.offset, autoScrollArmed: false,
     };
     this.styleDragNode(drag);
     this.mode = { kind: 'drag', drag };
@@ -643,7 +646,12 @@ export class GameView {
       this.tray.setGap(null);
     }
 
-    if (!overTray && this.autoScroll(drag.finger, dt)) active = true;
+    if (!drag.autoScrollArmed) {
+      const vp = this.board.viewport, m = t.edgeAutoScrollMargin * 1.5;
+      const f = drag.finger;
+      drag.autoScrollArmed = f.x > vp.x + m && f.x < vp.x + vp.width - m && f.y > vp.y + m && f.y < vp.y + vp.height - m;
+    }
+    if (!overTray && drag.autoScrollArmed && this.autoScroll(drag.finger, dt)) active = true;
     this.styleDragNode(drag);
     return active;
   }
@@ -755,7 +763,16 @@ export class GameView {
     this.animateNode(drag, target, s, duration, () => {
       this.dragLayer.removeChild(drag.node);
       const glides = this.board.applyDrop(result, drag.node);
-      if (snapped) Audio.play(result.kind === 'locked' ? 'lock' : 'connect');
+      if (snapped) {
+        Audio.play(result.kind === 'locked' ? 'lock' : 'connect');
+        const group = result.groupID !== null ? this.engine.group(result.groupID) : undefined;
+        const lit = result.kind === 'locked' ? result.newlyLocked : (group?.pieces ?? []);
+        if (lit.length && lit.length <= 400) {
+          const set = this.board.flash(lit, result.finalOffset);
+          const peak = prefersReducedMotion() ? 0.1 : 0.17;
+          this.tweens.add(280, (x) => x, (k) => set(peak * Math.sin(Math.PI * Math.min(1, k * 1.15)) * (1 - k * 0.3) + 0.0001), () => set(0));
+        }
+      }
       for (const g of glides) {
         this.board.setPieceDelta(g.pieces, g.delta);
         this.tweens.add(prefersReducedMotion() ? 0 : 140, easeOutCubic, (k) => this.board.setPieceDelta(g.pieces, mul(g.delta, 1 - k)));

@@ -39,6 +39,7 @@ export class BoardView {
   private readonly lockedLayer = new Container();
   private readonly looseLayer = new Container();
   private readonly completed: Sprite;
+  private readonly flashLayer = new Container();
   private readonly sprites: PieceSprites[];
   private readonly nodes = new Map<GroupID, GroupNode>();
   private camera = new ViewTransform(1, 0, 0);
@@ -60,7 +61,7 @@ export class BoardView {
     this.completed.height = g.puzzleHeight;
     this.completed.alpha = 0;
     this.completed.visible = false;
-    this.layer.addChild(this.frame, this.lockedLayer, this.looseLayer, this.completed);
+    this.layer.addChild(this.frame, this.lockedLayer, this.looseLayer, this.flashLayer, this.completed);
     this.sprites = g.pieces.map((p) => {
       const t = textures.pieces[p.id];
       const image = new Sprite(t.texture);
@@ -299,6 +300,28 @@ export class BoardView {
     if (!node || !group) return;
     node.position.set(group.offset.x, group.offset.y);
     node.zIndex = group.z;
+  }
+
+  /**
+   * A soft additive glint over freshly connected pieces (the visual half of the "click").
+   * Returns a function that sets its strength (0 removes it).
+   */
+  flash(pieces: readonly PieceID[], offset: Point): (strength: number) => void {
+    const glints = pieces.map((p) => {
+      const t = this.textures.pieces[p];
+      const g = new Sprite(t.texture);
+      g.position.set(t.frame.x + offset.x, t.frame.y + offset.y);
+      g.width = t.frame.width;
+      g.height = t.frame.height;
+      g.blendMode = 'add';
+      g.alpha = 0;
+      this.flashLayer.addChild(g);
+      return g;
+    });
+    return (strength: number) => {
+      if (strength <= 0) { for (const g of glints) g.destroy(); glints.length = 0; return; }
+      for (const g of glints) g.alpha = strength;
+    };
   }
 
   // MARK: Completion
