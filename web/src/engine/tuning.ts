@@ -101,7 +101,7 @@ export const DEFAULT_TUNING: Readonly<GameplayTuning> = Object.freeze({
   snapAnimationDuration: 0.13,
 
   trayPieceSize: 76,
-  trayPieceSpacing: 10,
+  trayPieceSpacing: 18,
   trayHeight: 128,
 
   pieceShadowOpacity: 0.42,

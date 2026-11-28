@@ -32,7 +32,9 @@ class App implements AppNavigator {
   start() {
     void PuzzleStore.requestPersistence();
     Audio.installUnlock();
-    this.showLibrary();
+    // Development convenience: ?play=<puzzle id> opens a puzzle directly.
+    const play = import.meta.env.DEV ? new URLSearchParams(location.search).get('play') : null;
+    if (play) this.openPuzzle(play); else this.showLibrary();
   }
 
   showLibrary(): void {

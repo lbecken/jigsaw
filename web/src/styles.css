@@ -125,9 +125,13 @@ img { -webkit-user-drag: none; user-select: none; }
 .btn-secondary { background: var(--accent-soft); color: var(--accent); }
 .btn-plain { background: transparent; color: var(--accent); padding: 0 var(--space-3); }
 .btn-icon {
-  width: 44px; height: 44px; min-height: 44px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0;
   border-radius: 999px; background: transparent; color: var(--text);
+  cursor: pointer; touch-action: manipulation;
+  transition: background-color 140ms, transform 120ms var(--ease-out);
 }
+.btn-icon:active { transform: scale(0.94); }
 .btn-icon:active { background: var(--hairline); }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
