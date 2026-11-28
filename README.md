@@ -350,7 +350,8 @@ values back into `DEFAULT_TUNING`.
   - thousands of random operations with invariant checks;
   - coordinate conversions at many zoom levels, snap tolerance clamping, gesture
     classification and table layout.
-- **Swift engine tests:** `cd native/JigsawEngine && swift test` (geometry; 13 tests).
+- **Swift engine tests:** `cd native/JigsawEngine && swift test` (23 tests: geometry and
+  gameplay rules).
 - **End-to-end** (`npm run e2e`) drives the real app in Chromium with synthesised touch
   events:
   - tray → board;

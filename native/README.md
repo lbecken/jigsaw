@@ -22,6 +22,7 @@ cd native/JigsawEngine
 swift test
 ```
 
-The geometry tests pass on Linux with Swift 6.2. Gameplay rules are covered by the
-TypeScript engine tests (`web/tests/engine.test.ts`). Porting those tests to Swift is the
-first step of a native build.
+All 23 tests pass on Linux with Swift 6.2. They cover geometry (complementary edges,
+borders, tiling, no overlaps) and gameplay (locking, connections, multiple connections,
+group locking, tray return, completion, save/restore, and invariants under random
+play).

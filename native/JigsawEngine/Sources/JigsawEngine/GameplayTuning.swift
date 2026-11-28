@@ -58,7 +58,7 @@ public struct GameplayTuning: Codable, Equatable, Sendable {
     /// On-screen size (pt) of one puzzle cell in the tray (tabs extend beyond this).
     public var trayPieceSize: Double = 76
     /// Horizontal gap (pt) between tray pieces.
-    public var trayPieceSpacing: Double = 10
+    public var trayPieceSpacing: Double = 18
     /// Height (pt) of the tray, excluding the bottom safe area.
     public var trayHeight: Double = 128
 
