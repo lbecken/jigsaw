@@ -123,7 +123,14 @@ export class BoardView {
     return new ViewTransform(s, vp.x + vp.width / 2 - (worldRect.x + worldRect.width / 2) * s, vp.y + vp.height / 2 - (worldRect.y + worldRect.height / 2) * s);
   }
 
-  fitCamera(): ViewTransform { return this.cameraFitting(this.table); }
+  /**
+   * The default view: the puzzle itself fills the board with a slim margin (the surrounding
+   * table stays available for loose pieces; pinch out to see all of it).
+   */
+  fitCamera(): ViewTransform { return this.clampCamera(this.cameraFitting(this.engine.geometry.puzzleRect, 18)); }
+
+  /** The furthest-out view: the whole table, including every loose piece. */
+  tableCamera(): ViewTransform { return this.cameraFitting(this.table); }
 
   /** Keeps the table covering the viewport (or centred when it is smaller). */
   clampCamera(t: ViewTransform, scaleLimits?: { min: number; max: number }): ViewTransform {

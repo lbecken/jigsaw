@@ -69,7 +69,7 @@ export interface GameplayTuning {
   dragScaleTransitionDuration: number;
 
   // Zoom
-  /** Minimum zoom relative to fit-to-screen. */
+  /** Minimum zoom relative to fitting the whole table (puzzle + space for loose pieces). */
   minZoomRelativeToFit: number;
   /** Maximum zoom as the on-screen size (pt) of one piece. */
   maxPieceSizeOnScreen: number;

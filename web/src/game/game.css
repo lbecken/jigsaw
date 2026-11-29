@@ -109,6 +109,7 @@
   pointer-events: none;
   z-index: 4;
 }
+.tray-note[hidden] { display: none; }
 .tray-note button { pointer-events: auto; }
 .game.completed .tray-note { display: none; }
 

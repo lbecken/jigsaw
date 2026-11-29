@@ -7,6 +7,7 @@ import { restoreEngine } from '../engine/savedGame';
 import { loadPuzzleTextures, PuzzleTextures } from '../render/PuzzleTextures';
 import { BOARD_BACKGROUNDS, BoardBackground, Settings, TraySize, Tuning } from '../services/settings';
 import { PuzzleStore } from '../services/store';
+import { Fullscreen } from '../services/fullscreen';
 import { h, icon } from '../ui/dom';
 import { Icons } from '../ui/icons';
 import { GameSession } from './GameSession';
@@ -155,6 +156,7 @@ export class GameScreen implements Screen {
         return button;
       }));
     const popover = h('div.popover.settings-popover', { role: 'dialog', 'aria-label': 'Settings' },
+      Fullscreen.available ? toggle('Full screen', Fullscreen.active, (v) => { void Fullscreen.set(v); }) : null,
       toggle('Sound effects', s.sound, (v) => Settings.update({ sound: v })),
       toggle('Show progress', s.showProgress, (v) => Settings.update({ showProgress: v })),
       toggle('Piece shadows', s.shadows, (v) => Settings.update({ shadows: v })),

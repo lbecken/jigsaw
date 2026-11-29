@@ -240,9 +240,9 @@ export class GameView {
   }
 
   private restoreCamera(v?: SavedViewport) {
-    const fit = this.board.fitCamera();
-    if (!v || !(v.zoomRelativeToFit > 0)) { this.board.setCamera(fit); return; }
-    const s = fit.scale * v.zoomRelativeToFit;
+    if (!v || !(v.zoomRelativeToFit > 0)) { this.board.setCamera(this.board.fitCamera()); return; }
+    // Saved zoom is relative to the whole-table fit, so it is screen-size independent.
+    const s = this.board.fitZoom * v.zoomRelativeToFit;
     const vp = this.board.viewport;
     const t = new ViewTransform(s, vp.x + vp.width / 2 - v.centerX * s, vp.y + vp.height / 2 - v.centerY * s);
     this.board.setCamera(this.board.clampCamera(t, this.zoomLimits()));
@@ -259,7 +259,11 @@ export class GameView {
   fitToScreen() {
     this.cancelGesture();
     const from = this.board.transform;
-    const to = this.completedShown ? this.board.cameraFitting(this.board.puzzleRect, 28) : this.board.fitCamera();
+    // Fit alternates between the puzzle filling the board and the whole table (all loose pieces).
+    const puzzleView = this.board.fitCamera();
+    const atPuzzleView = Math.abs(from.scale / puzzleView.scale - 1) < 0.02 && Math.hypot(from.tx - puzzleView.tx, from.ty - puzzleView.ty) < 4;
+    const to = this.completedShown ? this.board.cameraFitting(this.board.puzzleRect, 28)
+      : atPuzzleView ? this.board.clampCamera(this.board.tableCamera()) : puzzleView;
     this.animateCamera(from, to, 380);
     this.session.viewChanged();
   }

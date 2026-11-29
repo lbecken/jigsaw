@@ -45,7 +45,8 @@ same algorithms lives in [`native/`](native/README.md) for a later native app.
 2. Tap **Share → Add to Home Screen**.
 3. Open it once from the Home Screen while online. After that it works offline.
 
-Launch it from the Home Screen icon rather than a Safari tab. The Home Screen app runs
+Launch it from the Home Screen icon rather than a Safari tab: it runs full screen with no
+address bar or tabs. In a browser tab, use **Settings (⚙︎) → Full screen** instead. The Home Screen app runs
 full-screen, has no Safari swipe-back gesture, and its storage is protected from
 Safari's automatic clean-up of website data.
 
@@ -224,6 +225,8 @@ All thresholds below are tuning parameters.
 - **Reachability.** The playing area ("table") is the puzzle plus a margin, widened to the
   screen's aspect ratio and grown to include every loose piece. Drops are clamped into
   it, and pieces are never left hidden behind the tray.
+- **Fit button.** The puzzle fills the board with a slim margin. Tap again to show the
+  whole table, including every loose piece.
 - **Trackpad and mouse.** Scroll to pan; pinch or ⌘/Ctrl-scroll to zoom.
 
 ---
@@ -326,7 +329,7 @@ values back into `DEFAULT_TUNING`.
 | `pieceShadowOpacity` / `dragShadowOpacity` / `dragShadowOffset` | 0.42 / 0.62 / 7 pt | Depth at rest and while held. |
 | `dragLiftScale` | 1.04 | Scale while held. |
 | `dragScaleTransitionDuration` | 0.09 s | Time constant of the tray ⇄ board size glide. |
-| `minZoomRelativeToFit` / `maxPieceSizeOnScreen` | 1.0 / 260 pt | Zoom range. |
+| `minZoomRelativeToFit` / `maxPieceSizeOnScreen` | 1.0 / 260 pt | Zoom range (minimum is relative to fitting the whole table). |
 | `soundVolume` | 0.85 | Click volume. |
 
 ---
