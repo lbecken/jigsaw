@@ -56,7 +56,22 @@ Safari's automatic clean-up of website data.
   (IndexedDB) on the iPad. Nothing is uploaded, and there is no analytics or network
   API.
 - Puzzles keep working even if you delete the original photo.
-- **Deleting the Home Screen app deletes its puzzles.**
+- **Deleting the Home Screen app deletes its puzzles.** Back them up first (below).
+
+### Backup and restore
+
+- **Back up everything:** in the library, tap **⋯ → Back Up All Puzzles…**, then **Save…**.
+  On the iPad the share sheet opens: choose **Save to Files** (iCloud Drive keeps it off the
+  device). On a computer the file downloads.
+- **Export one puzzle:** use the card's **⋯ → Export Puzzle…**.
+- **Restore:** tap **⋯ → Restore from Backup…** (or **Restore from Backup…** on the empty
+  library) and pick the file.
+- **What's in the file:** a standard `.zip` holding each puzzle's photo, thumbnail and full
+  progress (groups, locked pieces, tray order, zoom). It opens in Files or any unzip tool.
+- **Restoring merges.** New puzzles are added. A puzzle you already have is replaced only if
+  the backup's copy was played more recently, so restoring never overwrites newer progress,
+  and restoring the same file twice changes nothing. Damaged entries are skipped and
+  reported.
 - Updating the app (a new deploy) keeps your puzzles: the data is tied to the address,
   not to the app version.
 
@@ -133,6 +148,9 @@ which saves battery.
 ---
 
 ## Puzzle generation
+
+**Piece counts.** The new-puzzle screen offers 48, 64, 80, 96, 150, 200, 300 and 500
+(`PIECE_COUNT_OPTIONS` in `web/src/engine/grid.ts`; edit that one list to change them).
 
 **Grid.** For a target piece count *N* and image aspect ratio *a*, nearby (rows,
 columns) pairs are scored on how far the count is from *N* and how far cells are from
@@ -296,9 +314,13 @@ level. A hard cap of 42 % of a piece keeps the game from solving itself. Groups 
   screen-independent), the first visible tray piece and the edge filter. Loading rejects
   unknown future versions and any save that breaks an invariant.
 - **Images.** Decoding goes through the browser, which applies EXIF orientation. Photos
-  are then re-encoded at up to 3600 px on the long side and about 10.5 megapixels in
-  total, well inside iPad Safari's canvas limits. Transparent images are flattened onto
-  a warm off-white background so no piece can be invisible.
+  are then re-encoded as high-quality JPEG (92 %) at up to 3600 px on the long side and
+  about 10.5 megapixels in total, well inside iPad Safari's canvas limits. Smaller images
+  are never upscaled, and the original file is not kept. Transparent images are flattened
+  onto a warm off-white background so no piece can be invisible.
+- **Backups** (`services/backup.ts`, `services/zip.ts`) are ZIP files (stored, not
+  compressed) with a versioned `jigsaw-backup.json` manifest. Every save is validated with
+  the engine's invariants before it's written back.
 
 ---
 
@@ -336,7 +358,7 @@ values back into `DEFAULT_TUNING`.
 
 ## Testing
 
-- **Unit tests** (`npm test`, 42 tests) cover:
+- **Unit tests** (`npm test`, 48 tests) cover:
   - deterministic generation and the known-seed contract shared with Swift;
   - complementary edges, flat borders, exact image-to-piece mapping across aspect
     ratios, piece areas summing to the puzzle area, and pieces never overlapping;
@@ -352,7 +374,9 @@ values back into `DEFAULT_TUNING`.
   - save/restore round-trips and rejection of corrupted or future saves;
   - thousands of random operations with invariant checks;
   - coordinate conversions at many zoom levels, snap tolerance clamping, gesture
-    classification and table layout.
+    classification and table layout;
+  - backup ZIP round-trips (CRC-32, byte-exact entries), skipping corrupted puzzles and
+    rejecting foreign or newer files.
 - **Swift engine tests:** `cd native/JigsawEngine && swift test` (23 tests: geometry and
   gameplay rules).
 - **End-to-end** (`npm run e2e`) drives the real app in Chromium with synthesised touch
@@ -391,7 +415,7 @@ values back into `DEFAULT_TUNING`.
   are softer at maximum zoom. Older iPads with little memory may struggle.
 - **Storage.** Data lives in the browser storage for this address. Deleting the Home
   Screen app, or clearing Safari website data when the app isn't installed, removes it.
-  There is no export or backup yet.
+  Use Backup to keep a copy. Backups aren't automatic.
 - **Group removal.** Groups cannot be returned to the tray or taken apart (by design for
   this version).
 - **Tray order.** The tray can't be reordered by hand. A tray piece dropped back on the

@@ -65,7 +65,10 @@
 }
 .library-new-icon { width: 20px; height: 20px; }
 .library-new-icon svg { stroke-width: 2.1; }
-.library.is-empty .library-header .library-new { visibility: hidden; }
+.library.is-empty .library-header .library-actions { visibility: hidden; }
+.library-actions { display: flex; align-items: center; gap: var(--space-2); }
+.library-more { color: var(--text-2); }
+.library-restore-link { margin-top: var(--space-3); font-size: 16px; }
 
 /* Compact bar shown after the large title scrolls away */
 

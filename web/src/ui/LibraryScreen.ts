@@ -8,6 +8,7 @@ import { showMenu } from './menu';
 import { confirmDialog } from './dialog';
 import { PuzzleStore } from '../services/store';
 import { restartPuzzle } from '../services/puzzleActions';
+import { BackupError, deliverFile, exportBackup, formatBytes, restoreBackup } from '../services/backup';
 import { PuzzleSummary, summaryCompleted, summaryProgress } from '../engine/savedGame';
 
 const line = (body: string) =>
@@ -46,13 +47,26 @@ export class LibraryScreen implements Screen {
   private destroyed = false;
   private scrollFrame = 0;
   private firstRender = true;
+  private puzzleCount = 0;
+  private readonly restoreInput: HTMLInputElement;
 
   constructor(private readonly nav: AppNavigator) {
     const newPuzzle = () => nav.newPuzzle();
+    const moreButton = h('button.btn-icon.library-more', { type: 'button', 'aria-haspopup': 'menu', 'aria-label': 'Backup and restore' },
+      icon(Icons.more, 'icon'));
+    moreButton.addEventListener('click', () => this.openLibraryMenu(moreButton));
     const header = h('header.library-header', {},
       h('h1.library-title', {}, 'Puzzles'),
-      h('button.btn.btn-primary.library-new', { type: 'button', onclick: newPuzzle },
-        icon(Icons.plus, 'icon library-new-icon'), 'New Puzzle'));
+      h('div.library-actions', {},
+        moreButton,
+        h('button.btn.btn-primary.library-new', { type: 'button', onclick: newPuzzle },
+          icon(Icons.plus, 'icon library-new-icon'), 'New Puzzle')));
+    this.restoreInput = h('input.visually-hidden', { type: 'file', accept: '.zip,application/zip,application/x-zip-compressed', tabindex: -1, 'aria-hidden': 'true' }) as HTMLInputElement;
+    this.restoreInput.addEventListener('change', () => {
+      const file = this.restoreInput.files?.[0];
+      this.restoreInput.value = '';
+      if (file) void this.restore(file);
+    });
     this.content = h('div.library-content');
     this.scroller = h('div.library-scroll', {}, h('div.library-inner', {}, header, this.content));
 
@@ -62,7 +76,7 @@ export class LibraryScreen implements Screen {
       h('button.btn.btn-primary.library-bar-new', { type: 'button', tabindex: -1, onclick: newPuzzle, 'aria-label': 'New Puzzle' },
         icon(Icons.plus, 'icon library-new-icon'), 'New Puzzle'));
 
-    this.element = h('div.library', {}, this.scroller, bar);
+    this.element = h('div.library', {}, this.scroller, bar, this.restoreInput);
     // iOS Safari only applies :active press states when a touch listener is present.
     this.element.addEventListener('touchstart', () => {}, { passive: true });
     this.scroller.addEventListener('scroll', () => {
@@ -105,6 +119,7 @@ export class LibraryScreen implements Screen {
       return;
     }
     if (this.destroyed) return;
+    this.puzzleCount = summaries.length;
     if (summaries.length === 0) this.renderEmpty();
     else this.renderGrid(summaries);
     this.firstRender = false;
@@ -123,7 +138,8 @@ export class LibraryScreen implements Screen {
       h('h2.library-empty-title', {}, 'No Puzzles Yet'),
       h('p.library-empty-text', {}, 'Turn your photos into jigsaw puzzles.'),
       h('button.btn.btn-primary.library-new.library-empty-button', { type: 'button', onclick: () => this.nav.newPuzzle() },
-        icon(Icons.plus, 'icon library-new-icon'), 'New Puzzle')));
+        icon(Icons.plus, 'icon library-new-icon'), 'New Puzzle'),
+      h('button.btn.btn-plain.library-restore-link', { type: 'button', onclick: () => this.restoreInput.click() }, 'Restore from Backup…')));
   }
 
   private renderError() {
@@ -264,12 +280,64 @@ export class LibraryScreen implements Screen {
     view.root.classList.add('is-menu-open');
     this.closeMenu = showMenu(view.more, [
       { label: 'New Puzzle from This Image', icon: photoPlus, action: () => this.nav.newPuzzle({ fromPuzzleID: s.id }) },
+      { label: 'Export Puzzle…', icon: Icons.share, action: () => void this.backup([s.id]) },
       { label: 'Restart…', icon: Icons.restart, disabled: !canRestart, action: () => void this.confirmRestart(view) },
       { label: 'Delete…', icon: Icons.trash, destructive: true, separated: true, action: () => void this.confirmDelete(view) },
     ], {
       label: 'Puzzle options',
       onClose: () => { view.root.classList.remove('is-menu-open'); this.closeMenu = null; },
     });
+  }
+
+  // MARK: Backup & restore
+
+  private openLibraryMenu(anchor: HTMLElement) {
+    this.closeMenu?.();
+    this.closeMenu = showMenu(anchor, [
+      { label: 'Back Up All Puzzles…', icon: Icons.share, disabled: this.puzzleCount === 0, action: () => void this.backup() },
+      { label: 'Restore from Backup…', icon: Icons.download, action: () => this.restoreInput.click() },
+    ], { label: 'Backup and restore', onClose: () => { this.closeMenu = null; } });
+  }
+
+  private async backup(ids?: string[]) {
+    let built: { file: File; count: number };
+    try {
+      built = await exportBackup(ids);
+    } catch (e) {
+      await confirmDialog({ title: 'Backup Failed', message: e instanceof BackupError ? e.message : 'The backup could not be created.', confirmLabel: 'OK', hideCancel: true });
+      return;
+    }
+    if (this.destroyed) return;
+    const { file, count } = built;
+    const what = count === 1 ? '1 puzzle' : `${count} puzzles`;
+    await confirmDialog({
+      title: ids ? 'Puzzle Ready to Export' : 'Backup Ready',
+      message: `${what} · ${formatBytes(file.size)}. Save the file to Files or iCloud Drive to keep it safe. To bring puzzles back, choose Restore from Backup and pick this file.`,
+      confirmLabel: 'Save…',
+      // Called inside the tap so the share sheet is allowed to open.
+      onConfirm: () => { void deliverFile(file); },
+    });
+  }
+
+  private async restore(file: File) {
+    let message: string;
+    let title = 'Puzzles Restored';
+    try {
+      const r = await restoreBackup(file);
+      const parts: string[] = [];
+      if (r.added) parts.push(`${r.added} ${r.added === 1 ? 'puzzle was' : 'puzzles were'} added`);
+      if (r.updated) parts.push(`${r.updated} updated with newer progress`);
+      if (r.upToDate) parts.push(`${r.upToDate} already up to date`);
+      if (r.invalid) parts.push(`${r.invalid} couldn’t be read`);
+      if (!r.added && !r.updated) title = 'Nothing to Restore';
+      message = parts.join(', ').replace(/^./, (c) => c.toUpperCase()) + '.';
+    } catch (e) {
+      title = 'Restore Failed';
+      message = e instanceof BackupError ? e.message : 'The backup could not be restored.';
+    }
+    if (this.destroyed) return;
+    await this.refresh();
+    await confirmDialog({ title, message, confirmLabel: 'OK', hideCancel: true });
   }
 
   private thumbFor(view: CardView): string | undefined {

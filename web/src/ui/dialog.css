@@ -91,3 +91,5 @@
 .dialog-cancel:active { background: var(--dialog-fill-pressed); }
 .dialog-destructive { background: var(--danger); color: #fff; }
 .dialog-destructive:active { filter: brightness(0.92); }
+
+.dialog-actions-single { grid-template-columns: 1fr; }

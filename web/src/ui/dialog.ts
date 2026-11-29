@@ -14,6 +14,10 @@ export interface ConfirmOptions {
   destructive?: boolean;
   /** Optional image URL shown above the title (e.g. the puzzle's thumbnail). */
   imageURL?: string;
+  /** Shows only the confirm button (an informational alert). */
+  hideCancel?: boolean;
+  /** Runs synchronously inside the confirm tap (for APIs that need a user gesture, e.g. share). */
+  onConfirm?: () => void;
 }
 
 let nextID = 0;
@@ -33,7 +37,7 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
     options.imageURL ? h('div.dialog-image', {}, h('img', { src: options.imageURL, alt: '' })) : null,
     h('h2.dialog-title', { id: `${id}-title` }, options.title),
     options.message ? h('p.dialog-message', { id: `${id}-message` }, options.message) : null,
-    h('div.dialog-actions', {}, cancel, confirm));
+    h(`div.dialog-actions${options.hideCancel ? '.dialog-actions-single' : ''}`, {}, options.hideCancel ? null : cancel, confirm));
     const backdrop = h('div.dialog-backdrop');
     const root = h('div.dialog-root', {}, backdrop, panel);
 
@@ -66,15 +70,15 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
         finish(false);
       } else if (e.key === 'Tab') {
         e.preventDefault();
-        (document.activeElement === cancel ? confirm : cancel).focus();
+        if (!options.hideCancel) (document.activeElement === cancel ? confirm : cancel).focus();
       }
     }
 
     cancel.addEventListener('click', () => finish(false));
-    confirm.addEventListener('click', () => finish(true));
+    confirm.addEventListener('click', () => { options.onConfirm?.(); finish(true); });
     backdrop.addEventListener('pointerdown', (e) => { e.preventDefault(); finish(false); });
     document.addEventListener('keydown', onKey, true);
     // Destructive actions default to the safe choice.
-    (options.destructive ? cancel : confirm).focus({ preventScroll: true });
+    (options.destructive && !options.hideCancel ? cancel : confirm).focus({ preventScroll: true });
   });
 }

@@ -5,7 +5,7 @@ export interface GridDimensions {
 }
 
 /** Approximate piece-count choices offered when creating a puzzle. */
-export const PIECE_COUNT_OPTIONS = [12, 24, 48, 96, 150, 200, 300, 500] as const;
+export const PIECE_COUNT_OPTIONS = [48, 64, 80, 96, 150, 200, 300, 500] as const;
 
 export const pieceCountOf = (g: GridDimensions) => g.rows * g.columns;
 

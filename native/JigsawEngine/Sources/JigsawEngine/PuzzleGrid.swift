@@ -14,7 +14,7 @@ public struct GridDimensions: Equatable, Hashable, Codable, Sendable {
     public var pieceCount: Int { rows * columns }
 
     /// Piece-count choices offered when creating a puzzle (approximate targets).
-    public static let pieceCountOptions: [Int] = [12, 24, 48, 96, 150, 200, 300, 500]
+    public static let pieceCountOptions: [Int] = [48, 64, 80, 96, 150, 200, 300, 500]
 
     /// Picks the grid whose piece count is close to `targetCount` while keeping individual
     /// cells as square as possible for the given image aspect ratio (width / height).

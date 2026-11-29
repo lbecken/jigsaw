@@ -96,6 +96,13 @@ Record: iPad model, iPadOS version, Home Screen app or Safari tab, date.
       it.
 - [ ] "New Puzzle from This Image" offers a different piece count.
 
+## Backup
+
+- [ ] ⋯ → Back Up All Puzzles… → Save… opens the share sheet; Save to Files works.
+- [ ] Delete a puzzle, then Restore from Backup…: it comes back with its progress.
+- [ ] Restoring the same file again reports everything up to date.
+- [ ] Export Puzzle… on one card produces a file with just that puzzle.
+
 ## Sound
 
 - [ ] The click is short, soft and physical, with no perceptible delay after release.
